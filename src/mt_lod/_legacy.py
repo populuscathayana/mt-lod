@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """FCC 22-template likelihood classification on a fixed absolute lattice origin.
 
-Pt vs aggregate X identifies ordering families, not Fe/Ni/Cu sub-ordering.
+Reference metal M versus the grouped X species identifies ordering families, not order between individual X species.
 Null scores maximize over all 22 variants before calibration. Two nulls are
 reported: global composition and layer composition preserving permutations.
 No graph edge crosses the vacuum. Missing neighbors never count as X.

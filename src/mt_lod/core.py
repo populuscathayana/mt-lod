@@ -135,7 +135,7 @@ class SlabOrderV2(LegacySlabOrder):
     def _pt(self, pt):
         pt = np.asarray(pt, dtype=float)
         if pt.shape != (self.n,) or not np.isfinite(pt).all() or not np.isin(pt, [0., 1.]).all():
-            raise ValueError('pt must be one binary Pt/non-Pt occupation per actual site')
+            raise ValueError('pt must encode each actual site as 1 (reference metal M) or 0 (other species)')
         return pt
 
     def scores(self, pt, scale):
@@ -192,7 +192,7 @@ class SlabOrderV2(LegacySlabOrder):
     def sro(self, species):
         z = np.asarray(species)
         if z.shape != (self.n,) or not np.isin(z, [0, 1, 2, 3]).all():
-            raise ValueError('species encoding is 0=Pt, 1=Fe, 2=Ni, 3=Cu; unsupported species must not be coerced')
+            raise ValueError('SRO codes must be 0=M, 1=X1, 2=X2, 3=X3; do not coerce unsupported codes')
         return super().sro(z.astype(int))
 
     def layer_reference(self, pt, thresholds, rng, permutations=16):

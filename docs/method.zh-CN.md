@@ -4,11 +4,11 @@
 
 ## 1. 模板与邻域
 
-对每个实际金属位点，Pt占位记为 $s_i=1$，其他金属记为0。晶格坐标满足
+对每个实际金属位点，参考金属 M 的占位记为 $s_i=1$，其他组元（X1、X2、X3 等）记为 0。晶格坐标满足
 
 $$\mathbf R_i=\frac a2\mathbf q_i,\quad \mathbf q_i\in\mathbb Z^3,\quad q_{ix}+q_{iy}+q_{iz}\equiv0\pmod2.$$
 
-所有窗口使用同一个绝对晶格原点。二值模板 $\tau_v(i)$ 标记预期富Pt子晶格；每个基本模板及互补模板同时使用：
+所有窗口使用同一个绝对晶格原点。二值模板 $\tau_v(i)$ 标记预期富 M 的子晶格；每个基本模板及互补模板同时使用：
 
 - L1_0：$\mathbf1[q_{i\mu}\bmod2=0]$，$\mu=x,y,z$，共6变体。
 - L1_2：$\mathbf1[h_i=h]$，其中 $h_i=2(q_{ix}\bmod2)+(q_{iy}\bmod2)$，$h=0,1,2,3$，共8变体。
@@ -76,7 +76,7 @@ f_{\mathrm{dis}}=1-|\mathcal H|/N.$$
 
 ## 5. 全局LRO和SRO
 
-对模板 $v$，$f_v$ 为富Pt子晶格的几何位点比例，$c$ 为总Pt比例，$p_{1,v},p_{0,v}$ 为全局两类子晶格Pt比例。旧归一化反差为
+对模板 $v$，$f_v$ 为富 M 子晶格的几何位点比例，$c$ 为 M 的总占比，$p_{1,v},p_{0,v}$ 为全局两类子晶格上的 M 占比。旧归一化反差为
 
 $$\eta_v^{\mathrm{global}}=\operatorname{clip}_{[0,1]}\left(\frac{p_{1,v}-p_{0,v}}{M_v(c)}\right),\quad
 M_v(c)=\min(1,c/f_v)-\max(0,(c-f_v)/(1-f_v)).$$

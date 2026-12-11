@@ -9,9 +9,13 @@
 | `q` | `(N,3)` | FCC integer coordinates in units of `a/2`, in a conventional cubic crystal frame; row sums must be even |
 | `cell` | `(3,3)` | Cartesian cell vectors as rows, in angstrom; the first two rows span the periodic surface |
 | `layer` | `(N,)` | Finite numeric layer labels; ordered from the lower surface to the upper surface; not necessarily consecutive integers |
-| `pt` | `(N,)` | Binary chemical occupation: 1=Pt, 0=aggregate non-Pt |
+| `pt` | `(N,)` | Binary occupation: 1=reference metal M; 0=all other species grouped together |
 | `a` | scalar | Conventional FCC lattice constant in angstrom; defaults to 3.9 if omitted |
-| `species` | `(N,)`, optional | SRO encoding 0=Pt, 1=Fe, 2=Ni, 3=Cu; must agree with `pt` |
+| `species` | `(N,)`, optional | Optional SRO codes: 0=M, 1=X1, 2=X2, 3=X3; the sites coded 0 must have `pt=1` |
+
+M, X1, X2 and X3 denote roles chosen by the caller. Legacy input and output field names still work and retain the same numerical meanings. The binary classifier can group any number of other species; the optional SRO helper itself accepts only the four codes above.
+
+In legacy SRO keys, `Pt`, `Fe`, `Ni`, and `Cu` stand for codes 0, 1, 2, and 3, respectively. Thus `SRO_Pt_Fe` means M–X1, while `SRO_Pt_X` means M versus all X species combined. Likewise, `surface_Pt_fraction`, `Pt_count`, `Pt_fraction`, and the `pt_fraction` synthetic-input option refer to M, regardless of its actual chemical identity. These names are retained for file and API compatibility, not as element assignments.
 
 The first two fractional directions are periodic; the third is not wrapped. The cell must preserve all 22 absolute template variants under in-plane translation. Supply each physical site only once. Near-integer coordinates are accepted within `1e-7`; arbitrary relaxed Cartesian coordinates are not accepted as `q`.
 
@@ -31,7 +35,7 @@ diagnostics, trials = engine.layer_reference(pt, cal, rng, permutations=16)
 layers, domain_layers = engine.layer_profiles(pt, local)
 ```
 
-The calibration object binds thresholds to the canonical geometry, site order and total Pt count. A layer-preserving calibration additionally binds the layer Pt counts. Bare v1 threshold arrays are deliberately not accepted by the public v2 classifier. Reusing calibration within a fixed geometry/composition is supported; changing either requires recalibration.
+The calibration object binds thresholds to the canonical geometry, site order and total count of M sites. A layer-preserving calibration additionally binds the per-layer M counts. Bare v1 threshold arrays are deliberately not accepted by the public v2 classifier. Reusing calibration within a fixed geometry/composition is supported; changing either requires recalibration.
 
 `RULES` in the core module describes the frozen implemented criteria; it is not a public hyperparameter-tuning interface. `canonical_pt` is retained as an optional deterministic Java-shuffle compatibility helper. It requires no Java installation and is **not** the default calibration reference used by the CLI.
 
@@ -48,11 +52,11 @@ The calibration object binds thresholds to the canonical geometry, site order an
 | `domain_count`, `largest_domain_fraction`, `mean_domain_sites` | Final same-variant connected-domain statistics |
 | `legacy_seed_*` | Older grouping statistics retained for comparison |
 | `global_LRO_max` / `global_LRO_all_max` | Maximum normalized global contrast without / with L1_1 |
-| `fcc_sublattice_h_Pt_fraction`, `fcc_sublattice_h_sites` | Pt fraction and size of each of four FCC sublattices, h=0..3 |
+| `fcc_sublattice_h_Pt_fraction`, `fcc_sublattice_h_sites` | M fraction and size of each of four FCC sublattices, h=0..3 |
 
 `local` contains zero-based `label`, `domain`, `domain_seed`, and `eta`, `gain`, `gap` arrays. Negative labels are unassigned. Use `NAMES[label]` only for nonnegative labels. Domain IDs have meaning within one snapshot, not as persistent temporal identities.
 
-Layer-reference outputs include a mean, sample standard deviation, 95%/99% quantiles, signed observed-minus-reference-mean, and empirical greater-or-equal fraction for each tested metric. They are not a corrected phase fraction or a calibrated significance test. Whole-layer and within-domain profiles include counts, Pt fractions, and heights along the slab normal.
+Layer-reference outputs include a mean, sample standard deviation, 95%/99% quantiles, signed observed-minus-reference-mean, and empirical greater-or-equal fraction for each tested metric. They are not a corrected phase fraction or a calibrated significance test. Whole-layer and within-domain profiles include counts, M fractions, and heights along the slab normal.
 
 ## High-level snapshot API
 

@@ -5,3 +5,5 @@ recursive-include tests *.py
 recursive-include examples *.py
 recursive-include docs *.md *.tex
 global-exclude *.py[cod]
+
+recursive-include examples/mx_visualization *.md *.png

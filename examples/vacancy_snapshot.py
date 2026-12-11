@@ -1,6 +1,6 @@
 # Copyright (C) 2026 populuscathayana
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Treat a vacancy as an absent site, not as the non-Pt chemical species."""
+"""Treat a vacancy as an absent site, not as a site occupied by any other species."""
 import numpy as np
 from mt_lod import SlabOrder
 from mt_lod.synthetic import fcc_slab, occupation

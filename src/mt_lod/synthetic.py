@@ -56,7 +56,7 @@ def fcc_slab(facet="100", *, layers=8, lateral_repeats=4, vacuum=12, a=3.9):
 
 
 def occupation(slab, pattern="random", *, seed=42, pt_fraction=0.5, variant=None):
-    """Create a 1=Pt, 0=non-Pt occupation; ideal variants follow NAMES order."""
+    """Create a binary occupation: 1=M, 0=other species; ideal variants follow NAMES order."""
     n = len(slab.q)
     if variant is not None:
         if not isinstance(variant, (int, np.integer)) or not 0 <= variant < 22:

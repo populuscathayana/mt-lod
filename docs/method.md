@@ -4,11 +4,11 @@
 
 ## 1. Templates and neighborhoods
 
-For each present metal site, let $s_i=1$ for Pt and $s_i=0$ for any other metal. Coordinates obey
+For each present metal site, let $s_i=1$ for the reference metal M and $s_i=0$ for every other constituent (X1, X2, X3, etc.). Coordinates obey
 
 $$\mathbf R_i=\frac{a}{2}\mathbf q_i,\qquad \mathbf q_i\in\mathbb Z^3,\qquad q_{ix}+q_{iy}+q_{iz}\equiv0\pmod 2.$$
 
-The same absolute lattice origin is used in every window. A binary template $\tau_v(i)$ marks the putative Pt-rich sublattice. Each base template and its complement are included:
+The same absolute lattice origin is used in every window. A binary template $\tau_v(i)$ marks the putative M-rich sublattice. Each base template and its complement are included:
 
 - L1_0: $\mathbf1[q_{i\mu}\bmod2=0]$, for $\mu=x,y,z$; 6 variants.
 - L1_2: $\mathbf1[h_i=h]$, where $h_i=2(q_{ix}\bmod2)+(q_{iy}\bmod2)$ and $h=0,1,2,3$; 8 variants.
@@ -77,7 +77,7 @@ Layer-preserving permutations additionally produce a distribution of each **comp
 
 ## 5. Global LRO and SRO
 
-For template $v$, let $f_v$ be its Pt-rich sublattice size divided by $N$, $c$ the total Pt fraction, and $p_{1,v},p_{0,v}$ the global sublattice Pt fractions. The legacy normalized contrast is
+For template $v$, let $f_v$ be its M-rich sublattice size divided by $N$, $c$ the total M fraction, and $p_{1,v},p_{0,v}$ the global sublattice M fractions. The legacy normalized contrast is
 
 $$\eta_v^{\mathrm{global}}=\operatorname{clip}_{[0,1]}\left(\frac{p_{1,v}-p_{0,v}}{M_v(c)}\right),\quad
 M_v(c)=\min(1,c/f_v)-\max(0,(c-f_v)/(1-f_v)).$$

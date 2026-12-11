@@ -42,7 +42,7 @@ def analyze_snapshot(q, cell, layer, pt, *, a=3.9, species=None, seed=42,
     if species is not None:
         species = np.asarray(species)
         if species.shape != pt.shape or not np.array_equal(species == 0, pt == 1):
-            raise ValueError("species must use 0=Pt consistently with pt=1")
+            raise ValueError("species code 0 (reference metal M) must be consistent with pt=1")
     threshold = engine.null_thresholds(pt, np.random.default_rng(seed), global_permutations)
     metrics, local = engine.classify(pt, threshold)
     metrics.update(engine.global_order(pt))

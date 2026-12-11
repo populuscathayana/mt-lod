@@ -15,9 +15,10 @@ repository-code: "https://github.com/populuscathayana/mt-lod"
 url: "https://github.com/populuscathayana/mt-lod"
 abstract: >-
   A NumPy-based Python implementation of multi-template local chemical-order
-  decomposition on fixed FCC slab lattices, with L1_0, L1_1 and L1_2 templates,
+  decomposition for a reference metal M versus other species on fixed FCC slab lattices,
+  with L1_0, L1_1 and L1_2 templates,
   random calibration, connected-domain statistics and layer-reference
-  diagnostics. Examples and tests are synthetic.
+  diagnostics. Includes synthetic examples and a de-identified visualization gallery.
 keywords:
   - chemical ordering
   - FCC
