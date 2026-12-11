@@ -1,6 +1,6 @@
 # API and input format
 
-[����](api.zh-CN.md)
+[中文](api.zh-CN.md)
 
 ## Geometry and occupation
 

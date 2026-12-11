@@ -1,6 +1,6 @@
 # Method and interpretation
 
-[����](method.zh-CN.md)
+[中文](method.zh-CN.md)
 
 ## 1. Templates and neighborhoods
 

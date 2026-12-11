@@ -1,6 +1,6 @@
 # MT-LOD
 
-[����˵��](README.zh-CN.md) | [Method](docs/method.md) | [API and input format](docs/api.md)
+[中文说明](README.zh-CN.md) | [Method](docs/method.md) | [API and input format](docs/api.md)
 
 **Multi-Template Local Order Decomposition** identifies local Pt/non-Pt chemical-order patterns on a fixed FCC slab lattice. It compares 22 absolute template variants of L1_0, L1_1 and L1_2, calibrates their scores against randomized occupations, and reports local assignments and connected domains.
 
