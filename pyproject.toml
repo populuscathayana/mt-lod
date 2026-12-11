@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mt-lod"
+version = "0.2.0.dev0"
+description = "Multi-template local chemical-order decomposition on fixed FCC slab lattices"
+readme = "README.md"
+license = {file = "LICENSE"}
+authors = [{name = "populuscathayana"}]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+keywords = ["FCC", "chemical ordering", "short-range order", "slab", "materials science"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: GNU Affero General Public License v3",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.urls]
+Repository = "https://github.com/populuscathayana/mt-lod"
+
+[project.scripts]
+mt-lod = "mt_lod.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = false
+license-files = ["LICENSE", "NOTICE"]
+
+[tool.setuptools.data-files]
+"share/mt-lod" = ["CITATION.cff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["mt_lod*"]
