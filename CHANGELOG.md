@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0.dev0 - L1_3 development preview
+
+- Keep the default legacy22 slab algorithm, variant IDs 0–21 and legacy field meanings.
+- Add extended70: 24 L1_3 masks plus complements, independently calibrated against all 70 candidates.
+- Report exclusive strict-core and grown labels, family counts, and L1_2/L1_3 unions.
+- Support fully periodic FCC bulk snapshots and paired comparisons; reject incompatible translations.
+- Keep M versus grouped X and the four-code SRO helper. No fitted model or simulation is needed.
+
 ## 0.2.0.dev0 - development preview
 
 - Package the unchanged v2 scientific classifier as the independent `mt_lod` library.

@@ -14,9 +14,16 @@ The same absolute lattice origin is used in every window. A binary template $\ta
 - L1_2: $\mathbf1[h_i=h]$, where $h_i=2(q_{ix}\bmod2)+(q_{iy}\bmod2)$ and $h=0,1,2,3$; 8 variants.
 - L1_1: $\mathbf1[((q_{ix}+\epsilon_y q_{iy}+\epsilon_z q_{iz})/2)\bmod2=0]$, for $\epsilon_y,\epsilon_z=\pm1$; 8 variants.
 
+The extended mode adds the orthorhombic L1_3 prototype ([Mshumi et al., Acta Materialia 73, 326–336](https://doi.org/10.1016/j.actamat.2014.03.029)). Our integer-coordinate representation chooses axis k and orders the two remaining indices i < j:
+
+$$\tau_{kspb}(\mathbf q)=\mathbf1[q_k\bmod 2=p]\,
+\mathbf1[(q_i+s q_j+q_k)\bmod 4=b].$$
+
+Enumerate k = 0, 1, 2; s = +1, −1; p = 0, 1; b = 0, 2, with b varying fastest. Mask t has ID 22 + 2t, its complement 23 + 2t. The 24 masks each occupy one quarter of an ideal bulk crystal; use a complement for three-quarters M. Use one absolute lattice origin across all sites and snapshots when tracking variants.
+
 The windows $W_i^{(2)}$ and $W_i^{(3)}$ include the center and the first two or three neighbor shells, respectively. They have $|\Delta\mathbf q|^2\le4$ or $\le6$, with at most 19 or 43 distinct present sites. Nearest-neighbor edges use $|\Delta\mathbf q|^2=2$. Missing neighbors are not chemical species; no edge wraps across the vacuum.
 
-Coordinates are first wrapped only along the two in-plane cell directions. If their integer translations are $\mathbf T_1,\mathbf T_2$, the canonical representative is
+Slab wrapping uses two in-plane translations; bulk wrapping adds the analogous third term. For a slab,
 
 $$\mathbf q'_i=\mathbf q_i-n_{i1}\mathbf T_1-n_{i2}\mathbf T_2.$$
 
@@ -42,7 +49,7 @@ This is a log-likelihood gain in nats, not twice that gain. Choose the best exac
 
 ## 3. Random calibration and classification
 
-Global composition-preserving permutations are scored by taking the maximum over **all 22 variants before calibration**. Scores are pooled across permutations and sites within each geometric layer. The resulting $q_{\ell,m}^{(0.99)}$ and $q_{\ell,m}^{(0.95)}$ account for surface window sizes; this does not preserve each layer's composition.
+For each composition-preserving permutation take the maximum over **all active variants** (22 or 70) before estimating the 99% and 95% quantiles separately at each scale. Slabs pool within each geometric layer to account for surface truncation; periodic bulk pools across all present sites. Vacancies are omitted and their locations stay fixed. A null with several moving vacancies need not match this one. Never apply 22-template thresholds to the extended set.
 
 A core site satisfies all of
 
@@ -52,11 +59,11 @@ G_i^{(3)}&>q_{\ell_i,3}^{(0.99)}+10^{-9}, &G_i^{(2)}&>q_{\ell_i,2}^{(0.99)}+10^{
 \eta_{i,v_i^{(3)}}^{(3)}&\ge0.2, &v_i^{(3)}&=v_i^{(2)}.
 \end{aligned}$$
 
-At least three neighboring core sites with the same exact variant form a seed. A growth candidate only requires
+Store all such sites in `strict_label` before any connectivity filter. At least three connected core sites with the same exact variant form a seed. A growth candidate must satisfy
 
 $$G_i^{(3)}>q_{\ell_i,3}^{(0.95)}+10^{-9},\quad \Delta_i^{(3)}\ge0.3,\quad \eta_{i,v_i^{(3)}}^{(3)}\ge0.2.$$
 
-Legacy synchronous growth is retained: an unassigned candidate joins a neighboring domain only when exactly one matching-variant domain ID is adjacent. Multiple matching IDs block that site's assignment. This can leave unassigned gaps; v2 does not fill them by relabeling the entire candidate component.
+Extended growth additionally requires the same directed winner on both scales and a short-window gap greater than `1e-9` to reject ties. Legacy growth retains the original candidate rule. Legacy synchronous growth is retained: an unassigned candidate joins a neighboring domain only when exactly one matching-variant domain ID is adjacent. Multiple matching IDs block that site's assignment. This can leave unassigned gaps; v2 does not fill them by relabeling the entire candidate component.
 
 After growth, connected domains are recalculated on the graph of already-assigned sites with equal exact variant labels. This changes domain IDs and sizes, not site labels. Different antiphase labels remain separate.
 
@@ -71,6 +78,8 @@ If $\mathcal O$ is the assigned-site set and $\mathcal H$ the set above the thre
 $$f_{\mathrm{ord}}=|\mathcal O|/N,\quad f_{\mathrm{int}}=|\mathcal H\setminus\mathcal O|/N,\quad
 f_{\mathrm{dis}}=1-|\mathcal H|/N.$$
 
+Each labeling is mutually exclusive. For strict and grown results separately, `L12_L13_sites = L12_sites + L13_sites`; fractions divide by the number of present sites. Strict cores include isolated sites that can fail the minimum seed size, so grown assignments need not be a superset.
+
 The mean $\eta$ of a family is conditional on its assigned sites. Losing weakly ordered assignments can leave this conditional mean unchanged or even increase it.
 
 Layer-preserving permutations additionally produce a distribution of each **complete classifier output**, using the same main thresholds. Its mean, sample SD and quantiles describe how much the observed layer profile can reproduce the assignments. They do not veto classifications or subtract segregation. Pure alternating layers can be both perfectly ordered and unchanged by layer shuffling.
@@ -82,7 +91,7 @@ For template $v$, let $f_v$ be its M-rich sublattice size divided by $N$, $c$ th
 $$\eta_v^{\mathrm{global}}=\operatorname{clip}_{[0,1]}\left(\frac{p_{1,v}-p_{0,v}}{M_v(c)}\right),\quad
 M_v(c)=\min(1,c/f_v)-\max(0,(c-f_v)/(1-f_v)).$$
 
-Each family takes its maximum over variants. `global_LRO_max` excludes L1_1 for compatibility; `global_LRO_all_max` includes it. Pure compositions have undefined normalized LRO. These contrasts are not type-exclusive: ideal L1_0 and L1_2 structures can maximize more than one family contrast. The four FCC sublattice occupation fractions are therefore reported separately.
+Each family takes its maximum over variants. `global_LRO_max` is restricted to L1_0 and L1_2; `global_LRO_all_max` includes L1_1 and, if enabled, L1_3. Pure compositions have undefined normalized LRO. These contrasts are not type-exclusive: ideal L1_0 and L1_2 structures can maximize more than one family contrast. The four FCC sublattice occupation fractions are therefore reported separately.
 
 Optional directed first-neighbor SRO is measured relative to random occupations preserving the layer composition:
 
@@ -95,4 +104,4 @@ Here $N_{\ell A}$ is the number of species A in layer $\ell$, $N_\ell$ is that l
 
 ## 6. Scope
 
-Identical normalized input and calibration preserve the v2 classifier's local labels; changing the reference occupation or random seed can change finite-permutation thresholds. Empirical 99% thresholds are not domain-level false-discovery guarantees. Template assignments are structural diagnostics, not thermodynamic phase fractions, unique chemical-phase identification, proof of equilibrium, or a strict-core quantity with an external denominator convention.
+In legacy mode, identical normalized input and calibration preserve the v2 classifier's local labels; changing the reference occupation or random seed can change finite-permutation thresholds. Empirical 99% thresholds are not domain-level false-discovery guarantees. Template assignments are structural diagnostics, not thermodynamic phase fractions, unique chemical-phase identification, proof of equilibrium, or a strict-core quantity with an external denominator convention.

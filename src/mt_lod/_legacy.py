@@ -1,9 +1,9 @@
 # Copyright (C) 2026 populuscathayana
 # SPDX-License-Identifier: AGPL-3.0-only
-"""FCC 22-template likelihood classification on a fixed absolute lattice origin.
+"""FCC likelihood classification on a fixed absolute lattice origin.
 
 Reference metal M versus the grouped X species identifies ordering families, not order between individual X species.
-Null scores maximize over all 22 variants before calibration. Two nulls are
+Null scores maximize over the active variants before calibration. Two nulls are
 reported: global composition and layer composition preserving permutations.
 No graph edge crosses the vacuum. Missing neighbors never count as X.
 """
@@ -13,9 +13,20 @@ import numpy as np
 NAMES = ([f'L10_{a}_{p}' for a in range(3) for p in range(2)]
          + [f'L12_{a}_{p}' for a in range(4) for p in range(2)]
          + [f'L11_{a}_{p}' for a in range(4) for p in range(2)])
+L13_VARIANTS = tuple(itertools.product(range(3), (1, -1), (0, 1), (0, 2)))
+NAMES_70 = NAMES + [f'L13_{t}_{polarity}' for t in range(24) for polarity in (0, 1)]
 
 
-def templates(q):
+def template_names(template_set):
+    if template_set == 'legacy22':
+        return NAMES
+    if template_set == 'extended70':
+        return NAMES_70
+    raise ValueError('template_set must be legacy22 or extended70')
+
+
+def templates(q, template_set='legacy22'):
+    template_names(template_set)
     q = np.asarray(q, int)
     assert np.all(q.sum(1) % 2 == 0)
     sub = (q[:, 0] % 2)*2 + q[:, 1] % 2
@@ -29,6 +40,12 @@ def templates(q):
     for sy, sz in itertools.product([1, -1], repeat=2):
         v = ((q[:, 0]+sy*q[:, 1]+sz*q[:, 2])//2) % 2 == 0
         values.extend([v, ~v])
+    if template_set == 'extended70':
+        for k, sign, parity, phase in L13_VARIANTS:
+            i, j = [axis for axis in range(3) if axis != k]
+            v = ((q[:, k] % 2 == parity) &
+                 ((q[:, i] + sign*q[:, j] + q[:, k]) % 4 == phase))
+            values.extend([v, ~v])
     return np.array(values, dtype=float)
 
 
@@ -38,15 +55,23 @@ def bernoulli_loglike(k, n):
 
 
 class SlabOrder:
-    def __init__(self, q, cell, layer, a=3.9):
+    template_set = 'legacy22'
+    names = NAMES
+    families = ('L10', 'L12', 'L11')
+
+    def __init__(self, q, cell, layer, a=3.9, *, template_set='legacy22', boundary='slab'):
         self.q, self.cell, self.layer = np.asarray(q, int), np.asarray(cell, float), np.asarray(layer, int)
         self.n = len(q)
-        self.template = templates(self.q)
-        # Every in-plane lattice translation must preserve all 22 variants.
-        for vector in self.cell[:2]:
+        self.template_set, self.boundary = template_set, boundary
+        self.names = template_names(template_set)
+        if template_set == 'extended70':
+            self.families = self.families + ('L13',)
+        self.template = templates(self.q, template_set)
+        dims = 3 if boundary == 'bulk' else 2
+        for vector in self.cell[:dims]:
             shift = np.rint(vector*2/a).astype(int)
             assert np.allclose(shift*a/2, vector)
-            assert np.array_equal(templates(self.q+shift), self.template), 'Incommensurate periodic ordering templates'
+            assert np.array_equal(templates(self.q+shift, template_set), self.template), 'Incommensurate periodic ordering templates'
         inv = np.linalg.inv(cell)
         lookup = {tuple(p): i for i, p in enumerate(self.q)}
         self.neighbors = []
@@ -57,11 +82,13 @@ class SlabOrder:
             sets = [set(), set()]; adjacent = set()
             for shift in shifts:
                 d = ((p+shift)*a/2) @ inv
-                d[:2] -= np.floor(d[:2]+1e-8)
+                d[:dims] -= np.floor(d[:dims]+1e-8)
                 key = tuple(np.rint(d @ cell*2/a).astype(int))
                 j = lookup.get(key)
                 if j is None:
                     continue
+                if j in sets[1] and (template_set == 'extended70' or boundary == 'bulk'):
+                    raise ValueError('periodic images alias in a three-shell window; use a larger cell')
                 dist = shift @ shift
                 sets[1].add(j)
                 if dist <= 4:
@@ -80,10 +107,11 @@ class SlabOrder:
                 index[i, :len(js)] = js; mask[i, :len(js)] = True
             t = self.template[:, index]*mask
             self.windows.append((index, mask, t, t.sum(2), mask.sum(1)))
-        self.edges = np.array([(i, j) for i, ns in enumerate(self.neighbors) for j in ns], int)
+        self.edges = np.array([(i, j) for i, ns in enumerate(self.neighbors) for j in ns], int).reshape(-1, 2)
         assert len({tuple(e) for e in self.edges}) == len(self.edges)
         assert all(i in self.neighbors[j] for i, j in self.edges)
         self.layer_sites = [np.where(self.layer == l)[0] for l in np.unique(layer)]
+        self.calibration_pools = ([np.arange(self.n)] if boundary == 'bulk' else self.layer_sites)
 
     def scores(self, pt, scale):
         index, mask, t, n1, n = self.windows[scale]
@@ -112,8 +140,8 @@ class SlabOrder:
         result = []
         for scale in range(2):
             values = np.array(pools[scale]); hi = np.zeros(self.n); low = np.zeros(self.n)
-            for sites in self.layer_sites:
-                # Per layer pools preserve surface window size, avoiding surface/bulk bias.
+            for sites in self.calibration_pools:
+                # Pool by layer in slabs; a periodic bulk has no free surfaces.
                 hi[sites] = np.quantile(values[:, sites], .99)
                 low[sites] = np.quantile(values[:, sites], .95)
             result.append((hi, low))
@@ -131,6 +159,8 @@ class SlabOrder:
         core = ((v > thresholds[1][0]+1e-9) & (v0 > thresholds[0][0]+1e-9)
                 & (gap >= 1.) & (gap0 >= .5) & (eta >= .2) & (b == b0))
         candidate = (v > thresholds[1][1]+1e-9) & (gap >= .3) & (eta >= .2)
+        if self.template_set == 'extended70':
+            candidate &= (b == b0) & (gap0 > 1e-9)
         labels = np.full(self.n, -1, int); domains = np.full(self.n, -1, int)
         domain = 0
         # Seed by same absolute variant and nearest-neighbor connectivity.
@@ -156,13 +186,26 @@ class SlabOrder:
                 break
             for i, d in growth:
                 domains[i] = d; labels[i] = b[i]
-        family = np.array([n.split('_')[0] for n in NAMES])
+        family = np.array([name.split('_')[0] for name in self.names])
+        strict = np.where(core, b, -1)
         out = {}
-        for phase in ['L10', 'L12', 'L11']:
+        for phase in self.families:
             hit = (labels >= 0) & (family[np.maximum(labels, 0)] == phase)
             out[phase+'_fraction'] = hit.mean()
             out[phase+'_eta'] = eta[hit].mean() if hit.any() else np.nan
+            strict_hit = core & (family[b] == phase)
+            out['strict_'+phase+'_fraction'] = strict_hit.mean()
+            out[phase+'_sites'] = int(hit.sum())
+            out['strict_'+phase+'_sites'] = int(strict_hit.sum())
+        out['strict_ordered_fraction'] = core.mean()
+        out['strict_ordered_sites'] = int(core.sum())
+        if self.template_set == 'extended70':
+            for prefix, selected in (('', labels), ('strict_', strict)):
+                union = (selected >= 0) & np.isin(family[np.maximum(selected, 0)], ['L12', 'L13'])
+                out[prefix+'L12_L13_fraction'] = union.mean()
+                out[prefix+'L12_L13_sites'] = int(union.sum())
         out['ordered_fraction'] = (labels >= 0).mean()
+        out['ordered_sites'] = int(np.count_nonzero(labels >= 0))
         out['interface_fraction'] = ((labels < 0) & (v > thresholds[1][1]+1e-9)).mean()
         out['disordered_fraction'] = 1-out['ordered_fraction']-out['interface_fraction']
         sizes = np.bincount(domains[domains >= 0]) if (domains >= 0).any() else np.array([], int)
@@ -170,18 +213,22 @@ class SlabOrder:
         out['largest_domain_fraction'] = sizes.max()/self.n if len(sizes) else 0.
         out['mean_domain_sites'] = sizes.mean() if len(sizes) else np.nan
         out['mean_local_eta_assigned'] = eta[labels >= 0].mean() if (labels >= 0).any() else np.nan
-        return out, dict(label=labels, domain=domains, eta=eta, gain=v, gap=gap)
+        return out, dict(label=labels, strict_label=strict, domain=domains, eta=eta, gain=v, gap=gap)
 
     def global_order(self, pt):
         c = np.mean(pt); f = self.template.mean(1)
         if c in (0, 1):
-            return {k: np.nan for k in ['global_L10', 'global_L12', 'global_L11', 'global_LRO_max']}
-        p1 = self.template @ pt / (self.n*f)
-        p0 = (np.sum(pt)-self.template @ pt)/(self.n*(1-f))
-        maximum = np.minimum(1, c/f)-np.maximum(0, (c-f)/(1-f))
-        eta = np.clip((p1-p0)/maximum, 0, 1)
-        return dict(global_L10=eta[:6].max(), global_L12=eta[6:14].max(),
-                    global_L11=eta[14:].max(), global_LRO_max=eta[:14].max())
+            return {k: np.nan for k in ['global_'+p for p in self.families] + ['global_LRO_max']}
+        with np.errstate(divide='ignore', invalid='ignore'):
+            p1 = self.template @ pt / (self.n*f)
+            p0 = (np.sum(pt)-self.template @ pt)/(self.n*(1-f))
+            maximum = np.minimum(1, c/f)-np.maximum(0, (c-f)/(1-f))
+            eta = np.clip((p1-p0)/maximum, 0, 1)
+        out = dict(global_L10=eta[:6].max(), global_L12=eta[6:14].max(),
+                   global_L11=eta[14:22].max(), global_LRO_max=eta[:14].max())
+        if self.template_set == 'extended70':
+            out['global_L13'] = eta[22:].max()
+        return out
 
     def sro(self, species):
         a, b = self.edges.T; layers = self.layer

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import numpy as np
 from . import __version__
-from .core import ALGORITHM_VERSION, RULES, SlabOrderV2
+from .core import RULES, SlabOrderV2
 
 
 def load_snapshot(path):
@@ -22,18 +22,23 @@ def load_snapshot(path):
         result["a"] = float(np.asarray(a).reshape(-1)[0])
         if "species" in data:
             result["species"] = data["species"].copy()
+        # Old NPZ files have neither key and retain the legacy slab defaults.
+        for key in ("boundary", "template_set"):
+            if key in data:
+                result[key] = str(data[key].item())
     return result
 
 
 def analyze_snapshot(q, cell, layer, pt, *, a=3.9, species=None, seed=42,
-                     global_permutations=64, layer_permutations=16):
+                     global_permutations=64, layer_permutations=16,
+                     template_set="legacy22", boundary="slab"):
     """Analyze one structure; no filesystem access or reference-project imports.
 
     The global null is generated from this input occupation. Reproduce an older
     calibration exactly by calling the core API with the original reference
     vector and random seed instead. layer_permutations=0 disables diagnostics.
     """
-    engine = SlabOrderV2(q, cell, layer, a)
+    engine = SlabOrderV2(q, cell, layer, a, template_set=template_set, boundary=boundary)
     pt = engine._pt(pt)
     if not isinstance(seed, (int, np.integer)) or seed < 0:
         raise ValueError("seed must be a nonnegative integer")
@@ -54,19 +59,33 @@ def analyze_snapshot(q, cell, layer, pt, *, a=3.9, species=None, seed=42,
             pt, threshold, np.random.default_rng(seed + 1), layer_permutations)
         metrics.update(diagnostics)
     layers, domain_layers = engine.layer_profiles(pt, local)
+    rules = dict(RULES, growth_requires_scale_agreement=template_set == "extended70")
+    if template_set == "extended70":
+        rules["growth_gap_shell2_exclusive"] = 1e-9
+    geometry = engine.geometry_metadata()
     return dict(
-        metadata=dict(package_version=__version__, algorithm_version=ALGORITHM_VERSION,
-                      classification="core_plus_growth", rules=dict(RULES),
+        metadata=dict(package_version=__version__, algorithm_version=engine.algorithm_version,
+                      template_set=template_set, template_count=len(engine.names), boundary=boundary,
+                      calibration_pool="all_present_sites" if boundary == "bulk" else "per_layer",
+                      fraction_denominator="present_sites", strict_classification="before_seeding",
+                      classification="core_plus_growth", rules=rules,
                       n_present_sites=engine.n, n_pt=int(pt.sum()),
                       seed=int(seed), layer_seed=int(seed + 1),
                       global_permutations=int(global_permutations),
                       layer_permutations=int(layer_permutations),
-                      calibration_reference="input_binary_occupation", periodic=[True, True, False]),
-        metrics=metrics, local=local, geometry=engine.geometry_metadata(),
+                      calibration_reference="input_binary_occupation", periodic=geometry["periodic"]),
+        metrics=metrics, local=local, geometry=geometry,
         thresholds={f"q{quantile}_shell{scale+2}": threshold[scale][j]
                     for scale in range(2) for j, quantile in enumerate((99, 95))},
         layer_profiles=layers, domain_layer_profiles=domain_layers, layer_reference=reference,
     )
+
+
+def compare_template_sets(**snapshot):
+    """Paired permutations, separate maxima and thresholds; no shared calibration."""
+    snapshot.pop("template_set", None)
+    return {mode: analyze_snapshot(**snapshot, template_set=mode)
+            for mode in ("legacy22", "extended70")}
 
 
 def json_ready(value):
@@ -97,5 +116,10 @@ def write_result(result, output, *, snapshot=None):
     np.savez_compressed(output / "labels.npz", **result["local"])
     np.savez_compressed(output / "thresholds.npz", **result["thresholds"])
     if snapshot is not None:
-        np.savez_compressed(output / "input.npz", **snapshot)
+        saved = dict(snapshot)
+        for key, default in (("boundary", "slab"), ("template_set", "legacy22")):
+            value = result["metadata"][key]
+            if key in saved or value != default:
+                saved[key] = value
+        np.savez_compressed(output / "input.npz", **saved)
     return output

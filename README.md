@@ -2,9 +2,9 @@
 
 [中文说明](README.zh-CN.md) | [Method](docs/method.md) | [API and input format](docs/api.md)
 
-**Multi-Template Local Order Decomposition** identifies local chemical order on a fixed FCC slab lattice by contrasting a user-selected reference metal M with the remaining species X1, X2, X3, and so on. It compares 22 absolute template variants of L1_0, L1_1 and L1_2, calibrates their scores against randomized occupations, and reports local assignments and connected domains.
+**Multi-Template Local Order Decomposition** measures order on fixed FCC slabs and periodic bulk lattices. It contrasts a user-selected reference metal M with all other species grouped as X. The default `legacy22` compares 22 directed L1_0, L1_1 and L1_2 variants. `extended70` adds 24 L1_3 masks and their complements; all 70 compete before random recalibration.
 
-This is a **development preview**. Package version: `0.2.0.dev0`; scientific algorithm version: `mt-lod-2.0.0`. Repository: [populuscathayana/mt-lod](https://github.com/populuscathayana/mt-lod). Licensed under **AGPL-3.0-only**; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+This is a **development preview**. Package version: `0.3.0.dev0`; legacy algorithm: `mt-lod-2.0.0`; extended algorithm: `mt-lod-2.1.0`. Repository: [populuscathayana/mt-lod](https://github.com/populuscathayana/mt-lod). Licensed under **AGPL-3.0-only**; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## License and citation
 
@@ -12,7 +12,7 @@ Copyright (C) 2026 **populuscathayana**. Preserve applicable author/copyright an
 
 If MT-LOD contributes to your research, please cite the software via [CITATION.cff](CITATION.cff). This is an academic citation request, **not an extra license condition**. The current citation uses the author's GitHub name; no unprovided paper or DOI is claimed.
 
-> populuscathayana (2026). MT-LOD: Multi-Template Local Order Decomposition (version 0.2.0.dev0) [Computer software]. https://github.com/populuscathayana/mt-lod
+> populuscathayana (2026). MT-LOD: Multi-Template Local Order Decomposition (version 0.3.0.dev0) [Computer software]. https://github.com/populuscathayana/mt-lod
 
 ## What is included
 
@@ -20,7 +20,7 @@ If MT-LOD contributes to your research, please cite the software via [CITATION.c
 - Canonical in-plane coordinates and geometry-bound calibration objects.
 - Local assignments, connected-domain statistics, global template contrasts, layer-reference diagnostics and layer profiles.
 - Synthetic examples generated from integer lattice coordinates and a de-identified illustration gallery. No source trajectories, trained models, or private paths are included.
-- Tests covering all 22 template variants on three facets, periodic translations, mixed/antiphase patterns, missing sites, input/output, and the command-line interface.
+- Tests for legacy22, all 70 variants on three facets and in bulk, periodic translations, mixed/antiphase patterns, missing sites and I/O.
 
 ## Install and run
 
@@ -49,6 +49,17 @@ $runArgs = @('-m', 'mt_lod', 'analyze', 'outputs/demo111/input.npz', '--output',
 
 After installation these commands work outside the repository. The `mt-lod` console command is also provided. The examples do not alter the Python environment or download data.
 
+## Compare template sets
+
+Run `python examples/compare_l13.py` after installation for a synthetic mixed L1_2/L1_3 bulk example. Alternatively:
+
+```text
+python -m mt_lod demo --pattern l13 --boundary bulk --template-set compare --output outputs/pair
+python -m mt_lod analyze snapshot.npz --boundary slab --template-set extended70 --output outputs/slab70
+```
+
+The first command writes separate `legacy22/` and `extended70/` inputs, thresholds, labels and summaries. Read `strict_L12_fraction`, `strict_L13_fraction` and `strict_L12_L13_fraction` for strict cores before seeding; unprefixed fractions refer to the grown domains. Legacy mode did not test L1_3: missing is not zero. See the [API](docs/api.md).
+
 ## Python API
 
 ```python
@@ -74,7 +85,7 @@ See [basic_api.py](examples/basic_api.py) and [vacancy_snapshot.py](examples/vac
 2. The denominator is the number of sites supplied to the engine. Remove vacancy coordinates and recalibrate if vacancies are absent sites; never encode a vacancy as an atom of another species.
 3. `domain_count` counts connected assigned regions of the same exact variant. `legacy_seed_*` and `domain_seed` retain the older seed-growth grouping for comparison.
 4. Layer-randomized references are diagnostics, not vetoes. They cannot by themselves distinguish a surface layer consisting entirely of M from every thin section of layered order.
-5. `global_LRO_max` retains max(L1_0,L1_2). `global_LRO_all_max` additionally includes L1_1. These normalized contrasts are not unique phase identifiers.
+5. `global_LRO_max` retains max(L1_0,L1_2). `global_LRO_all_max` takes the maximum over the active families. These contrasts are not exclusive phase identifiers.
 6. The CLI calibrates using the supplied binary occupation and explicit seed. The finite-permutation thresholds need not match an earlier run that used a different calibration reference, even at the same composition.
 
 The local classifier groups all species other than M together; it does not distinguish the order among X1, X2, X3, etc. The optional species-resolved short-range order (SRO) helper accepts four codes: 0=M, 1=X1, 2=X2, 3=X3. Legacy field names are retained for compatibility and do not impose chemical identities. The library does not map relaxed structures to a lattice, infer formation histories, or establish thermodynamic phase fractions.

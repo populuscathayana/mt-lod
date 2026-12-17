@@ -2,9 +2,9 @@
 
 [English](README.md) | [方法与公式](docs/method.zh-CN.md) | [接口和输入格式](docs/api.zh-CN.md)
 
-**多模板局部有序分解（Multi-Template Local Order Decomposition）**用于分析固定 FCC slab 晶格上的局部化学有序：选择一个参考金属 M，其余组元记为 X1、X2、X3 等。算法比较 L1_0、L1_1、L1_2 的22种绝对晶格模板，通过随机占位校准，输出局部分类和连通有序畴。
+**多模板局部有序分解（MT-LOD）**用于固定 FCC 薄膜和三维周期体相。选定参考金属 M 后，所有其余组元 X1、X2、X3 等合并为 X。默认 `legacy22` 比较 L1_0、L1_1 和 L1_2 的 22 个有向变体；`extended70` 追加 L1_3 的 24 个掩膜及其补集，全部 70 个变体一起竞争，独立重算随机阈值。
 
-当前为**开发预览版**。软件包版本为 `0.2.0.dev0`，科学算法版本为 `mt-lod-2.0.0`。仓库为 [populuscathayana/mt-lod](https://github.com/populuscathayana/mt-lod)。采用 **AGPL-3.0-only**，完整条款见 [LICENSE](LICENSE)，署名见 [NOTICE](NOTICE)。
+当前为**开发预览版**。软件包版本为 `0.3.0.dev0`，旧版算法为 `mt-lod-2.0.0`，扩展版为 `mt-lod-2.1.0`。仓库为 [populuscathayana/mt-lod](https://github.com/populuscathayana/mt-lod)。采用 **AGPL-3.0-only**，完整条款见 [LICENSE](LICENSE)，署名见 [NOTICE](NOTICE)。
 
 ## 许可证和引用
 
@@ -12,7 +12,7 @@ Copyright (C) 2026 **populuscathayana**。复制或分发时须按 AGPL-3.0 保�
 
 如 MT-LOD 用于科研，请按 [CITATION.cff](CITATION.cff) 引用软件。这是**学术引用请求，不是额外许可条件**。当前暂以 GitHub 用户名署名，不填写尚未提供的论文或 DOI。
 
-> populuscathayana (2026). MT-LOD: Multi-Template Local Order Decomposition (version 0.2.0.dev0) [Computer software]. https://github.com/populuscathayana/mt-lod
+> populuscathayana (2026). MT-LOD: Multi-Template Local Order Decomposition (version 0.3.0.dev0) [Computer software]. https://github.com/populuscathayana/mt-lod
 
 ## 包含内容
 
@@ -20,7 +20,7 @@ Copyright (C) 2026 **populuscathayana**。复制或分发时须按 AGPL-3.0 保�
 - 面内周期坐标规范化，以及绑定几何和组分的校准对象。
 - 局部标签、连通畴、全局模板反差、层内随机参考及逐层组分。
 - 从整数晶格坐标生成的合成示例和脱敏案例图，不含原轨迹、训练模型或本机路径。
-- 覆盖22变体乘3晶面、周期平移、混合/反相区域、缺失位点、输入输出和命令行的测试。
+- 测试覆盖 22 模板回归、70 模板在三个晶面及周期体相的识别、混合畴、缺位和输入输出。
 
 ## 安装和运行
 
@@ -49,6 +49,17 @@ $runArgs = @('-m', 'mt_lod', 'analyze', 'outputs/demo111/input.npz', '--output',
 
 安装后可以离开仓库目录运行；也提供 `mt-lod` 命令。示例不会自行修改 Python 环境或下载数据。
 
+## 比较新旧模板
+
+安装后运行 `python examples/compare_l13.py`，可直接比较一个合成的 L1_2/L1_3 混合体相构型。也可运行：
+
+```text
+python -m mt_lod demo --pattern l13 --boundary bulk --template-set compare --output outputs/pair
+python -m mt_lod analyze snapshot.npz --boundary slab --template-set extended70 --output outputs/slab70
+```
+
+第一条命令在 `legacy22/` 和 `extended70/` 分别保存输入、阈值、标签及统计。比较严格核心时查看 `strict_L12_fraction`、`strict_L13_fraction` 和 `strict_L12_L13_fraction`；无前缀的指标为成畴及生长后的统计。旧模式未检测 L1_3，不能把缺失字段当成零。详见[接口说明](docs/api.zh-CN.md)。
+
 ## Python 接口
 
 ```python
@@ -74,7 +85,7 @@ print(metrics['L10_fraction'], metrics['domain_count'])
 2. 分母为传入引擎的位点数。空位若作为缺失位点，应移除相应坐标并重新校准；不能把空位编码为其他组元的原子。
 3. `domain_count` 统计最终相同具体变体的连通区域；`legacy_seed_*` 和 `domain_seed` 保留旧种子生长分组用于比较。
 4. 层内随机参考只提供诊断，不否决主分类；不能单独用它区分所有 仅由 M 构成的覆层与薄层有序结构。
-5. `global_LRO_max` 保持 max(L1_0,L1_2)；`global_LRO_all_max` 额外包含 L1_1。这些归一化反差不是唯一的相类型判据。
+5. `global_LRO_max` 始终是 max(L1_0,L1_2)；`global_LRO_all_max` 取当前启用的全部类型最大值。全局反差不是互斥的相占比。
 6. 命令行使用当前输入占位和指定种子校准。即使总组分相同，更换校准参考或种子也可能使有限次置换的阈值改变。
 
 局部分类合并所有非 M 组元，不区分 X1、X2、X3 等之间的有序。可选的分组元短程有序（SRO）接口接收四种编码：0=M、1=X1、2=X2、3=X3。旧字段名为兼容性保留，不限定实际元素。本库不负责弛豫结构的自动晶格映射，不推断结构形成历史，也不将局部类型占比当作平衡相分数。

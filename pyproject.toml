@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mt-lod"
-version = "0.2.0.dev0"
-description = "Multi-template analysis of local chemical order for a reference metal M versus other species on fixed FCC slabs"
+version = "0.3.0.dev0"
+description = "Multi-template analysis of local M/X order on fixed FCC slabs and periodic bulk lattices"
 readme = "README.md"
 license = {file = "LICENSE"}
 authors = [{name = "populuscathayana"}]

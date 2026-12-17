@@ -8,15 +8,14 @@ title: "MT-LOD: Multi-Template Local Order Decomposition"
 authors:
   - name: "populuscathayana"
     website: "https://github.com/populuscathayana"
-version: "0.2.0.dev0"
-date-released: "2026-12-11"
+version: "0.3.0.dev0"
 license: AGPL-3.0-only
 repository-code: "https://github.com/populuscathayana/mt-lod"
 url: "https://github.com/populuscathayana/mt-lod"
 abstract: >-
   A NumPy-based Python implementation of multi-template local chemical-order
-  decomposition for a reference metal M versus other species on fixed FCC slab lattices,
-  with L1_0, L1_1 and L1_2 templates,
+  decomposition for a reference metal M versus other species on FCC slabs and periodic bulk,
+  with L1_0, L1_1, L1_2 and opt-in L1_3 templates,
   random calibration, connected-domain statistics and layer-reference
   diagnostics. Includes synthetic examples and a de-identified visualization gallery.
 keywords:

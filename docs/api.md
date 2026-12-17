@@ -17,11 +17,24 @@ M, X1, X2 and X3 denote roles chosen by the caller. Legacy input and output fiel
 
 In legacy SRO keys, `Pt`, `Fe`, `Ni`, and `Cu` stand for codes 0, 1, 2, and 3, respectively. Thus `SRO_Pt_Fe` means M–X1, while `SRO_Pt_X` means M versus all X species combined. Likewise, `surface_Pt_fraction`, `Pt_count`, `Pt_fraction`, and the `pt_fraction` synthetic-input option refer to M, regardless of its actual chemical identity. These names are retained for file and API compatibility, not as element assignments.
 
-The first two fractional directions are periodic; the third is not wrapped. The cell must preserve all 22 absolute template variants under in-plane translation. Supply each physical site only once. Near-integer coordinates are accepted within `1e-7`; arbitrary relaxed Cartesian coordinates are not accepted as `q`.
+Optional string scalars `boundary` and `template_set` record non-default modes; old NPZs need no new keys. `slab` wraps only the first two vectors. `bulk` wraps all three and still requires `layer` for profiles, layer shuffles and SRO. Bulk has no free surface: `surface_Pt_fraction` is undefined. Every periodic translation must preserve all active variants. Supply each site only once. Coordinates must be integral within `1e-7`; do not supply arbitrary relaxed positions.
 
-Small cells can identify several periodic images as the same physical site. Use cells large enough for the desired neighbor windows; the supplied generator chooses compatible sizes with complete bulk windows where the slab thickness allows them.
+Extended and bulk modes reject repeated periodic images of one site within a three-shell window. Odd conventional repeat counts along a periodic cubic axis can change a variant. Use a commensurate supercell. No periodicity is imposed across slab vacuum.
 
 To represent vacancies, remove their rows from `q`, `layer`, `pt`, and `species` together. Rebuild the engine and calibration after changing the site list. `cell` stays unchanged. Every reported fraction then uses the remaining, present-site count; the package does not silently restore an original full-lattice denominator.
+
+## Choosing templates and boundaries
+
+```python
+from mt_lod.analysis import analyze_snapshot, compare_template_sets
+
+result = analyze_snapshot(q, cell, layer, pt, template_set="extended70", boundary="bulk")
+paired = compare_template_sets(q=q, cell=cell, layer=layer, pt=pt, boundary="bulk", seed=42)
+```
+
+`SlabOrder` and `analyze_snapshot` default to `template_set="legacy22", boundary="slab"`. Paired runs use identical permutations but separate maxima and quantiles. CLI `--template-set compare` writes separate directories. Explicit CLI settings override saved NPZ options; only `demo --pattern l13` selects extended70 automatically. Repeat the seed and permutation counts to reproduce a run.
+
+`NAMES` still contains 22 names. Decode with `engine.names` or `geometry.template_names`. In `NAMES_70`, IDs 22–69 alternate between `L13_t_0` and `L13_t_1`. `L13_VARIANTS[t]` gives (k, s, p, b). `occupation(slab, variant=23, template_set="extended70")` and `occupation(slab, "l13")` both generate the first complementary, M-rich variant.
 
 ## Core methods
 
@@ -35,7 +48,7 @@ diagnostics, trials = engine.layer_reference(pt, cal, rng, permutations=16)
 layers, domain_layers = engine.layer_profiles(pt, local)
 ```
 
-The calibration object binds thresholds to the canonical geometry, site order and total count of M sites. A layer-preserving calibration additionally binds the per-layer M counts. Bare v1 threshold arrays are deliberately not accepted by the public v2 classifier. Reusing calibration within a fixed geometry/composition is supported; changing either requires recalibration.
+The calibration object binds thresholds to the canonical geometry, site order, template set, boundary and total count of M sites. A layer-preserving calibration additionally binds the per-layer M counts. Bare v1 threshold arrays are deliberately not accepted by the public v2 classifier. Reusing calibration within a fixed geometry/composition is supported; changing any binding requires recalibration.
 
 `RULES` in the core module describes the frozen implemented criteria; it is not a public hyperparameter-tuning interface. `canonical_pt` is retained as an optional deterministic Java-shuffle compatibility helper. It requires no Java installation and is **not** the default calibration reference used by the CLI.
 
@@ -45,16 +58,20 @@ The calibration object binds thresholds to the canonical geometry, site order an
 |---|---|
 | `L10_fraction`, `L11_fraction`, `L12_fraction` | Assigned family fractions, denominator N |
 | `L10_eta`, `L11_eta`, `L12_eta` | Mean raw sublattice contrast among assigned sites of that family; NaN if absent |
-| `ordered_fraction` | Sum of the three assigned family fractions |
+| `L13_fraction`, `L13_eta` | Extended mode: grown L1_3 fraction and conditional contrast |
+| `L12_L13_fraction` | Exclusive union of L1_2 and L1_3 in one extended competition |
+| `ordered_fraction` | Sum of all active assigned family fractions |
+| `strict_*_fraction` | Before seeding: both scales pass for one signed variant; covers families, ordered total and extended L12_L13 union |
+| `*_sites` | Integer family, union or ordered totals, including strict versions. Divide by the full lattice size if required externally. |
 | `interface_fraction` | Unassigned sites whose three-shell score exceeds the 95% threshold; an operational label, not a separately proven geometric interface |
 | `disordered_fraction` | Remaining weak-signal fraction; not proof of ideal randomness |
 | `strong_signal_fraction` | `1 - disordered_fraction` |
 | `domain_count`, `largest_domain_fraction`, `mean_domain_sites` | Final same-variant connected-domain statistics |
 | `legacy_seed_*` | Older grouping statistics retained for comparison |
-| `global_LRO_max` / `global_LRO_all_max` | Maximum normalized global contrast without / with L1_1 |
+| `global_LRO_max` / `global_LRO_all_max` | Original L1_0/L1_2 maximum / maximum over active families; extended mode also reports `global_L13` |
 | `fcc_sublattice_h_Pt_fraction`, `fcc_sublattice_h_sites` | M fraction and size of each of four FCC sublattices, h=0..3 |
 
-`local` contains zero-based `label`, `domain`, `domain_seed`, and `eta`, `gain`, `gap` arrays. Negative labels are unassigned. Use `NAMES[label]` only for nonnegative labels. Domain IDs have meaning within one snapshot, not as persistent temporal identities.
+`local` contains zero-based `label` (grown), `strict_label` (before seeding), `domain`, `domain_seed`, and `eta`, `gain`, `gap` arrays. Negative labels are unassigned. Use `engine.names[label]` only for nonnegative labels. Domain IDs have meaning within one snapshot, not as persistent temporal identities.
 
 Layer-reference outputs include a mean, sample standard deviation, 95%/99% quantiles, signed observed-minus-reference-mean, and empirical greater-or-equal fraction for each tested metric. They are not a corrected phase fraction or a calibrated significance test. Whole-layer and within-domain profiles include counts, M fractions, and heights along the slab normal.
 

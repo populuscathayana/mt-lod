@@ -4,7 +4,7 @@
 from dataclasses import dataclass
 import itertools
 import numpy as np
-from ._legacy import templates
+from ._legacy import template_names, templates
 
 
 @dataclass(frozen=True)
@@ -55,13 +55,28 @@ def fcc_slab(facet="100", *, layers=8, lateral_repeats=4, vacuum=12, a=3.9):
     return Slab(q[order], lattice_cell * a / 2, layer[order], float(a))
 
 
-def occupation(slab, pattern="random", *, seed=42, pt_fraction=0.5, variant=None):
-    """Create a binary occupation: 1=M, 0=other species; ideal variants follow NAMES order."""
+def fcc_bulk(repeats=(4, 4, 4), *, a=3.9):
+    """Conventional FCC cells, in a common cubic frame. Use boundary='bulk'."""
+    if (len(repeats) != 3 or any(not isinstance(n, (int, np.integer)) or n < 4 or n % 2
+                                 for n in repeats) or not np.isfinite(a) or a <= 0):
+        raise ValueError("use three even repeat counts >= 4 and a positive lattice constant")
+    dims = 2 * np.asarray(repeats)
+    q = np.indices(dims).reshape(3, -1).T
+    q = q[q.sum(axis=1) % 2 == 0]
+    return Slab(q, np.diag(dims) * a / 2, q[:, 2].copy(), float(a))
+
+
+def occupation(slab, pattern="random", *, seed=42, pt_fraction=0.5, variant=None,
+               template_set="legacy22"):
+    """Binary M occupation; for explicit IDs 22..69 select extended70."""
+    names = template_names(template_set)
     n = len(slab.q)
     if variant is not None:
-        if not isinstance(variant, (int, np.integer)) or not 0 <= variant < 22:
-            raise ValueError("variant must be an integer in [0,21]")
-        return templates(slab.q)[variant].copy()
+        if not isinstance(variant, (int, np.integer)) or not 0 <= variant < len(names):
+            raise ValueError(f"variant must be an integer in [0,{len(names)-1}]")
+        return templates(slab.q, template_set)[variant].copy()
+    if pattern == "l13":
+        return templates(slab.q, "extended70")[23].copy()
     if pattern in ("l10", "l12", "l11"):
         return templates(slab.q)[{"l10": 0, "l12": 7, "l11": 14}[pattern]].copy()
     if pattern == "pure":

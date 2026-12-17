@@ -25,4 +25,4 @@ The three synthetic configurations give **0, 2, and 1** connected domains, respe
 
 ![M–X L1_2 antiphase-domain cutaway](mx_bulk_l12_antiphase.png)
 
-The gallery consists of de-identified figures from a separate bulk KMC postprocessing workflow. The metals are represented by generic symbols; the alloy identities and simulation conditions are omitted. The figures are visual examples, not direct outputs of the slab API. No source trajectories, occupation arrays or fitted models are included.
+The gallery consists of de-identified figures from a separate bulk KMC postprocessing workflow. The metals are represented by generic symbols; the alloy identities and simulation conditions are omitted. The figures are visual examples, not direct outputs of this package's single-snapshot analysis. No source trajectories, occupation arrays or fitted models are included.
